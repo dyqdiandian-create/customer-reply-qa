@@ -1,0 +1,10 @@
+{
+  "cases": 60,
+  "intent_accuracy": 1.0,
+  "baseline_intent_accuracy": 0.3,
+  "issue_precision": 0.8378,
+  "issue_recall": 1.0,
+  "issue_f1": 0.9118,
+  "rewrite_compliance_rate": 1.0,
+  "note": "合成标注评测,无真实买家数据"
+}
