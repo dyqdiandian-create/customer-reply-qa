@@ -7,7 +7,7 @@ import argparse, json, re, sys
 
 INTENTS = [
     ("complaint", ["投诉", "差评", "举报", "太差", "骗人", "态度", "曝光", "12315"]),
-    ("missing_parts", ["缺件", "少件", "缺了", "少了", "少发", "漏发", "不齐全", "清单不符"]),
+    ("missing_parts", ["缺件", "少件", "缺了", "少了", "少发", "漏发", "不齐全", "清单不符", "配件没装", "没装", "少了一个", "少一件", "少了个", "箱内没有", "清单有但", "发错配件", "缺个螺丝", "少个螺丝"]),
     ("damaged", ["破损", "碎了", "坏了", "漏液", "压坏", "裂了", "变形", "不能用", "开不了机"]),
     ("return_exchange", ["退货", "换货", "退换", "换大", "换小", "换一个", "不想要了", "七天无理由"]),
     ("refund", ["退款", "退钱", "返钱", "赔钱", "赔偿", "补偿"]),
@@ -40,20 +40,36 @@ def classify(text):
             best, score = name, s
     return best
 
-def detect_category(text):
-    # Tie between categories = ambiguous -> general (do not guess).
+def detect_category_state(text):
+    # Three states (GPT 097f37e): clear / none (no signal) / ambiguous (tie).
     scores = [(name, sum(1 for k in kws if k in text)) for name, kws in CATEGORIES]
     top = max((s for _, s in scores), default=0)
     if top == 0:
-        return "general"
+        return "none", "general"
     winners = [name for name, s in scores if s == top]
-    return winners[0] if len(winners) == 1 else "general"
+    if len(winners) == 1:
+        return "clear", winners[0]
+    return "ambiguous", "general"
+
+def detect_category(text):
+    return detect_category_state(text)[1]
+
+def classify_all(text):
+    scored = [(name, sum(1 for k in kws if k in text)) for name, kws in INTENTS]
+    return [name for name, s in sorted(scored, key=lambda x: -x[1]) if s > 0]
 
 def check(buyer, draft, product="", policy=""):
     intent = classify(buyer)
-    category = detect_category(product) if product.strip() else detect_category(buyer)
-    if category == "general" and product.strip():
-        category = detect_category(buyer)
+    intents = classify_all(buyer)
+    if product.strip():
+        state, category = detect_category_state(product)
+        if state == "none":
+            # Only no-signal product may fall back to buyer text.
+            state, category = detect_category_state(buyer)
+            state = "fallback_" + state
+        # ambiguous product stays general; buyer text must not disambiguate it.
+    else:
+        state, category = detect_category_state(buyer)
     issues = []
     def add(code, sev, msg):
         issues.append({"code": code, "severity": sev, "message": msg})
@@ -75,11 +91,11 @@ def check(buyer, draft, product="", policy=""):
             if k in draft:
                 add("cross_category", "high", f"非服装品类出现服装话术「{k}」，跨品类错误")
                 break
-    if intent in ("complaint", "damaged", "missing_parts", "refund") and not any(k in draft for k in EMPATHY):
+    if any(i in intents for i in ("complaint", "damaged", "missing_parts", "refund")) and not any(k in draft for k in EMPATHY):
         add("no_empathy", "medium", "投诉/破损/缺件/退款场景缺共情开场")
     if intent == "complaint" and "人工" not in draft and "专员" not in draft and "升级" not in draft:
         add("no_escalation", "medium", "投诉场景未提供转人工/升级通道")
-    if intent in ("damaged", "missing_parts", "quality") and "照片" not in draft and "视频" not in draft and "图片" not in draft:
+    if any(i in intents for i in ("damaged", "missing_parts", "quality")) and "照片" not in draft and "视频" not in draft and "图片" not in draft:
         add("no_evidence_ask", "low", "破损/缺件/质量问题未请买家提供照片核实")
     if draft.count("订单号") >= 1 and intent in ("pre_sale", "invoice") :
         add("over_ask_order", "low", "售前/发票场景过早索要订单号")
@@ -87,10 +103,10 @@ def check(buyer, draft, product="", policy=""):
         add("too_short", "low", "回复过短，信息不足")
     penalty = {"critical": 40, "high": 20, "medium": 10, "low": 5}
     score = max(0, 100 - sum(penalty[i["severity"]] for i in issues))
-    return {"intent": intent, "category": category, "score": score, "issues": issues,
-            "rewrite": rewrite(buyer, intent, category, policy)}
+    return {"intent": intent, "intents": intents, "category": category, "category_state": state, "score": score, "issues": issues,
+            "rewrite": rewrite(buyer, intent, category, policy, intents)}
 
-def rewrite(buyer, intent, category, policy=""):
+def rewrite(buyer, intent, category, policy="", intents=None):
     opening = "您好，非常抱歉给您添麻烦了，我理解您的心情。"
     body = {
         "complaint": "您反馈的问题我已记录，会升级专员跟进处理。方便的话请提供订单号，我核清后第一时间回复您处理结果。",
@@ -105,6 +121,10 @@ def rewrite(buyer, intent, category, policy=""):
         "pre_sale": "您好，这款目前的情况我帮您核对一下库存和活动，确认后回复您。",
         "other": "您的问题我已收到，麻烦补充一下订单号和具体情况，我核清后回复您。",
     }[intent]
+    # Composite issue (e.g. missing_parts + damaged): cover both, single intent must not swallow the other.
+    if intents and "missing_parts" in intents and "damaged" in intents:
+        body = ("我先核对订单和包装清单，麻烦您拍一下收到的物品、包装清单和破损部位照片发我，"
+                "我确认缺件与破损情况后按店铺政策告知补发、退换或处理方式。")
     if category != "clothing" and intent == "size":
         body = "尺寸问题我帮您确认。麻烦告诉我您需要的具体尺寸，我核对规格后回复您。"
     tail = f"（店铺政策：{policy}）" if policy else ""
