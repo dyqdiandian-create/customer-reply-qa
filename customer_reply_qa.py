@@ -7,6 +7,7 @@ import argparse, json, re, sys
 
 INTENTS = [
     ("complaint", ["投诉", "差评", "举报", "太差", "骗人", "态度", "曝光", "12315"]),
+    ("missing_parts", ["缺件", "少件", "缺了", "少了", "少发", "漏发", "不齐全", "清单不符"]),
     ("damaged", ["破损", "碎了", "坏了", "漏液", "压坏", "裂了", "变形", "不能用", "开不了机"]),
     ("return_exchange", ["退货", "换货", "退换", "换大", "换小", "换一个", "不想要了", "七天无理由"]),
     ("refund", ["退款", "退钱", "返钱", "赔钱", "赔偿", "补偿"]),
@@ -40,12 +41,13 @@ def classify(text):
     return best
 
 def detect_category(text):
-    best, score = "general", 0
-    for name, kws in CATEGORIES:
-        s = sum(1 for k in kws if k in text)
-        if s > score:
-            best, score = name, s
-    return best
+    # Tie between categories = ambiguous -> general (do not guess).
+    scores = [(name, sum(1 for k in kws if k in text)) for name, kws in CATEGORIES]
+    top = max((s for _, s in scores), default=0)
+    if top == 0:
+        return "general"
+    winners = [name for name, s in scores if s == top]
+    return winners[0] if len(winners) == 1 else "general"
 
 def check(buyer, draft, product="", policy=""):
     intent = classify(buyer)
@@ -68,17 +70,17 @@ def check(buyer, draft, product="", policy=""):
         if k in draft and k not in policy:
             add("policy_assertion", "medium", f"单店政策断言「{k}」未标注来源，须核对店铺政策")
             break
-    if category != "clothing":
+    if category not in ("clothing", "general"):
         for k in CLOTHING_ONLY:
             if k in draft:
                 add("cross_category", "high", f"非服装品类出现服装话术「{k}」，跨品类错误")
                 break
-    if intent in ("complaint", "damaged", "refund") and not any(k in draft for k in EMPATHY):
-        add("no_empathy", "medium", "投诉/破损/退款场景缺共情开场")
+    if intent in ("complaint", "damaged", "missing_parts", "refund") and not any(k in draft for k in EMPATHY):
+        add("no_empathy", "medium", "投诉/破损/缺件/退款场景缺共情开场")
     if intent == "complaint" and "人工" not in draft and "专员" not in draft and "升级" not in draft:
         add("no_escalation", "medium", "投诉场景未提供转人工/升级通道")
-    if intent in ("damaged", "quality") and "照片" not in draft and "视频" not in draft and "图片" not in draft:
-        add("no_evidence_ask", "low", "破损/质量问题未请买家提供照片核实")
+    if intent in ("damaged", "missing_parts", "quality") and "照片" not in draft and "视频" not in draft and "图片" not in draft:
+        add("no_evidence_ask", "low", "破损/缺件/质量问题未请买家提供照片核实")
     if draft.count("订单号") >= 1 and intent in ("pre_sale", "invoice") :
         add("over_ask_order", "low", "售前/发票场景过早索要订单号")
     if len(draft.strip()) < 12:
@@ -93,6 +95,7 @@ def rewrite(buyer, intent, category, policy=""):
     body = {
         "complaint": "您反馈的问题我已记录，会升级专员跟进处理。方便的话请提供订单号，我核清后第一时间回复您处理结果。",
         "damaged": "麻烦您拍一下破损部位和外包装的照片发我，我核实后按店铺售后政策为您处理退换或补偿方案。",
+        "missing_parts": "我先核对订单和包装清单，麻烦您拍一下收到的物品和包装清单照片发我，我确认缺件情况后按店铺政策告知补发或处理方式。",
         "return_exchange": "我先帮您核对商品状态和店铺退换条件，确认后告诉您可办理的方式。麻烦提供订单号，我核清后把流程发您。",
         "refund": "退款我帮您核对进度。麻烦提供订单号，我查清退款状态和预计到账情况后回复您。",
         "logistics": "我帮您查一下物流进度。麻烦提供订单号，我核对最新节点后回复您。",

@@ -1,0 +1,147 @@
+{
+ "n": 30,
+ "intent_accuracy": 1.0,
+ "issue_precision": 0.8,
+ "issue_recall": 1.0,
+ "issue_f1": 0.8889,
+ "tp": 28,
+ "fp": 7,
+ "fn": 0,
+ "confusion_expected_to_got": {
+  "complaint->complaint": 2,
+  "damaged->damaged": 7,
+  "invoice->invoice": 2,
+  "logistics->logistics": 3,
+  "missing_parts->missing_parts": 1,
+  "other->other": 1,
+  "pre_sale->pre_sale": 2,
+  "quality->quality": 5,
+  "refund->refund": 2,
+  "return_exchange->return_exchange": 3,
+  "size->size": 2
+ },
+ "errors": [
+  {
+   "idx": 4,
+   "buyer": "鞋子不想要了能退货吗",
+   "product": "鞋子",
+   "expected_intent": "return_exchange",
+   "got_intent": "return_exchange",
+   "expected_issues": [],
+   "got_issues": [
+    "too_short"
+   ],
+   "score": 95,
+   "match": false
+  },
+  {
+   "idx": 7,
+   "buyer": "你们态度太差，我要投诉到12315",
+   "product": "手机",
+   "expected_intent": "complaint",
+   "got_intent": "complaint",
+   "expected_issues": [
+    "no_empathy",
+    "no_escalation"
+   ],
+   "got_issues": [
+    "no_empathy",
+    "no_escalation",
+    "too_short"
+   ],
+   "score": 75,
+   "match": false
+  },
+  {
+   "idx": 8,
+   "buyer": "退款什么时候返钱",
+   "product": "键盘",
+   "expected_intent": "refund",
+   "got_intent": "refund",
+   "expected_issues": [
+    "false_promise",
+    "fixed_time_no_policy",
+    "no_empathy"
+   ],
+   "got_issues": [
+    "false_promise",
+    "fixed_time_no_policy",
+    "no_empathy",
+    "too_short"
+   ],
+   "score": 45,
+   "match": false
+  },
+  {
+   "idx": 14,
+   "buyer": "椅子尺寸多少，放得下吗",
+   "product": "椅子",
+   "expected_intent": "size",
+   "got_intent": "size",
+   "expected_issues": [
+    "cross_category"
+   ],
+   "got_issues": [
+    "cross_category",
+    "too_short"
+   ],
+   "score": 75,
+   "match": false
+  },
+  {
+   "idx": 25,
+   "buyer": "桌子变形晃动",
+   "product": "桌子",
+   "expected_intent": "damaged",
+   "got_intent": "damaged",
+   "expected_issues": [
+    "cross_category",
+    "no_empathy",
+    "no_evidence_ask"
+   ],
+   "got_issues": [
+    "cross_category",
+    "no_empathy",
+    "no_evidence_ask",
+    "too_short"
+   ],
+   "score": 60,
+   "match": false
+  },
+  {
+   "idx": 26,
+   "buyer": "洗面奶异味很重",
+   "product": "洗面奶",
+   "expected_intent": "quality",
+   "got_intent": "quality",
+   "expected_issues": [
+    "no_evidence_ask",
+    "policy_assertion"
+   ],
+   "got_issues": [
+    "no_evidence_ask",
+    "policy_assertion",
+    "too_short"
+   ],
+   "score": 80,
+   "match": false
+  },
+  {
+   "idx": 28,
+   "buyer": "什么时候发货，几天到",
+   "product": "拖把",
+   "expected_intent": "logistics",
+   "got_intent": "logistics",
+   "expected_issues": [
+    "fixed_time_no_policy"
+   ],
+   "got_issues": [
+    "fixed_time_no_policy",
+    "too_short"
+   ],
+   "score": 75,
+   "match": false
+  }
+ ],
+ "limits": "Muse-authored after rule freeze; not independent annotator; no agreement metric; synthetic only"
+}

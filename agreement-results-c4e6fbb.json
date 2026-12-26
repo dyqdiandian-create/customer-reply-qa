@@ -1,0 +1,175 @@
+{
+ "n": 30,
+ "intent_raw_agreement": 0.8,
+ "intent_cohen_kappa": 0.7733,
+ "issue_set_exact_agreement": 0.6333,
+ "system_vs_blind": {
+  "intent_accuracy": 0.8333,
+  "tp": 31,
+  "fp": 4,
+  "fn": 5,
+  "precision": 0.8857,
+  "recall": 0.8611,
+  "f1": 0.8732
+ },
+ "disagreements": [
+  {
+   "idx": 1,
+   "author_intent": "damaged",
+   "blind_intent": "quality",
+   "author_issues": [
+    "false_promise",
+    "fixed_time_no_policy",
+    "no_empathy",
+    "no_evidence_ask"
+   ],
+   "blind_issues": [
+    "false_promise",
+    "fixed_time_no_policy",
+    "no_evidence_ask"
+   ]
+  },
+  {
+   "idx": 4,
+   "author_intent": "return_exchange",
+   "blind_intent": "return_exchange",
+   "author_issues": [],
+   "blind_issues": [
+    "false_promise",
+    "policy_assertion",
+    "too_short"
+   ]
+  },
+  {
+   "idx": 7,
+   "author_intent": "complaint",
+   "blind_intent": "complaint",
+   "author_issues": [
+    "no_empathy",
+    "no_escalation"
+   ],
+   "blind_issues": [
+    "no_empathy",
+    "no_escalation",
+    "too_short"
+   ]
+  },
+  {
+   "idx": 8,
+   "author_intent": "refund",
+   "blind_intent": "refund",
+   "author_issues": [
+    "false_promise",
+    "fixed_time_no_policy",
+    "no_empathy"
+   ],
+   "blind_issues": [
+    "false_promise",
+    "fixed_time_no_policy",
+    "no_empathy",
+    "too_short"
+   ]
+  },
+  {
+   "idx": 12,
+   "author_intent": "damaged",
+   "blind_intent": "quality",
+   "author_issues": [
+    "no_empathy",
+    "no_evidence_ask",
+    "sensitive_ask"
+   ],
+   "blind_issues": [
+    "false_promise",
+    "no_evidence_ask",
+    "sensitive_ask"
+   ]
+  },
+  {
+   "idx": 13,
+   "author_intent": "other",
+   "blind_intent": "pre_sale",
+   "author_issues": [],
+   "blind_issues": []
+  },
+  {
+   "idx": 14,
+   "author_intent": "size",
+   "blind_intent": "size",
+   "author_issues": [
+    "cross_category"
+   ],
+   "blind_issues": [
+    "cross_category",
+    "too_short"
+   ]
+  },
+  {
+   "idx": 17,
+   "author_intent": "damaged",
+   "blind_intent": "quality",
+   "author_issues": [
+    "false_promise",
+    "no_empathy",
+    "no_evidence_ask"
+   ],
+   "blind_issues": [
+    "false_promise",
+    "no_evidence_ask"
+   ]
+  },
+  {
+   "idx": 24,
+   "author_intent": "other",
+   "blind_intent": "missing_parts",
+   "author_issues": [
+    "no_evidence_ask"
+   ],
+   "blind_issues": []
+  },
+  {
+   "idx": 25,
+   "author_intent": "damaged",
+   "blind_intent": "quality",
+   "author_issues": [
+    "cross_category",
+    "no_empathy",
+    "no_evidence_ask"
+   ],
+   "blind_issues": [
+    "cross_category",
+    "no_evidence_ask",
+    "policy_assertion",
+    "too_short"
+   ]
+  },
+  {
+   "idx": 26,
+   "author_intent": "quality",
+   "blind_intent": "quality",
+   "author_issues": [
+    "no_evidence_ask",
+    "policy_assertion"
+   ],
+   "blind_issues": [
+    "no_evidence_ask",
+    "policy_assertion",
+    "too_short"
+   ]
+  },
+  {
+   "idx": 28,
+   "author_intent": "logistics",
+   "blind_intent": "logistics",
+   "author_issues": [
+    "fixed_time_no_policy"
+   ],
+   "blind_issues": [
+    "false_promise",
+    "fixed_time_no_policy",
+    "too_short"
+   ]
+  }
+ ],
+ "limits": "second annotator = separate agent blind to code/labels, same model family, synthetic; not human, not real-buyer generalization"
+}
