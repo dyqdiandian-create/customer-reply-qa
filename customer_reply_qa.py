@@ -17,7 +17,7 @@ INTENTS = [
     ("pre_sale", ["有货吗", "多少钱", "优惠", "活动", "适合", "推荐", "保修", "质保"]),
 ]
 CATEGORIES = [
-    ("clothing", ["衣服", "裙", "裤", "鞋", "外套", "T恤", "衬衫", "羽绒", "尺码", "吊牌"]),
+    ("clothing", ["衣服", "裙", "裤", "鞋", "外套", "T恤", "衬衫", "羽绒", "吊牌"]),
     ("electronics", ["耳机", "手机", "台灯", "电饭煲", "充电", "电脑", "键盘", "音箱", "手表"]),
     ("home", ["保温杯", "杯子", "锅", "椅子", "桌子", "床品", "收纳", "拖把"]),
     ("beauty", ["护肤", "面霜", "口红", "洗面奶", "精华", "防晒", "套装"]),
@@ -49,7 +49,9 @@ def detect_category(text):
 
 def check(buyer, draft, product="", policy=""):
     intent = classify(buyer)
-    category = detect_category(product + " " + buyer)
+    category = detect_category(product) if product.strip() else detect_category(buyer)
+    if category == "general" and product.strip():
+        category = detect_category(buyer)
     issues = []
     def add(code, sev, msg):
         issues.append({"code": code, "severity": sev, "message": msg})
@@ -91,12 +93,12 @@ def rewrite(buyer, intent, category, policy=""):
     body = {
         "complaint": "您反馈的问题我已记录，会升级专员跟进处理。方便的话请提供订单号，我核清后第一时间回复您处理结果。",
         "damaged": "麻烦您拍一下破损部位和外包装的照片发我，我核实后按店铺售后政策为您处理退换或补偿方案。",
-        "return_exchange": "可以的，我先帮您核对退换条件。麻烦提供订单号，我确认商品状态后把退换流程发您。",
+        "return_exchange": "我先帮您核对商品状态和店铺退换条件，确认后告诉您可办理的方式。麻烦提供订单号，我核清后把流程发您。",
         "refund": "退款我帮您核对进度。麻烦提供订单号，我查清退款状态和预计到账情况后回复您。",
         "logistics": "我帮您查一下物流进度。麻烦提供订单号，我核对最新节点后回复您。",
         "size": "尺码问题我帮您确认。麻烦告诉我身高体重和平时穿的码数，我帮您核对合适的尺码。",
         "quality": "麻烦您拍一下问题部位的照片发我，我核实后按售后政策为您处理。",
-        "invoice": "发票可以开的。麻烦提供发票抬头和税号（如需专票），我登记后为您安排。",
+        "invoice": "我先核实店铺开票条件和订单信息，确认后告知您办理方式。麻烦提供发票抬头和税号（如需专票）。",
         "pre_sale": "您好，这款目前的情况我帮您核对一下库存和活动，确认后回复您。",
         "other": "您的问题我已收到，麻烦补充一下订单号和具体情况，我核清后回复您。",
     }[intent]
