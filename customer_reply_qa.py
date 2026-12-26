@@ -7,7 +7,7 @@ import argparse, json, re, sys
 
 INTENTS = [
     ("complaint", ["投诉", "差评", "举报", "太差", "骗人", "态度", "曝光", "12315"]),
-    ("missing_parts", ["缺件", "少件", "缺了", "少了", "少发", "漏发", "不齐全", "清单不符", "配件没装", "没装", "少了一个", "少一件", "少了个", "箱内没有", "清单有但", "发错配件", "缺个螺丝", "少个螺丝"]),
+    ("missing_parts", ["缺件", "少件", "缺了", "少了", "少发", "漏发", "不齐全", "清单不符", "配件没装", "零件没装", "没装上配件", "少了一个", "少一件", "少了个", "箱内没有", "清单有但", "发错配件", "缺个螺丝", "少个螺丝"]),
     ("damaged", ["破损", "碎了", "坏了", "漏液", "压坏", "裂了", "变形", "不能用", "开不了机"]),
     ("return_exchange", ["退货", "换货", "退换", "换大", "换小", "换一个", "不想要了", "七天无理由"]),
     ("refund", ["退款", "退钱", "返钱", "赔钱", "赔偿", "补偿"]),
@@ -60,7 +60,7 @@ def classify_all(text):
 
 def check(buyer, draft, product="", policy=""):
     intent = classify(buyer)
-    intents = classify_all(buyer)
+    intents = required_intents(buyer)
     if product.strip():
         state, category = detect_category_state(product)
         if state == "none":
@@ -106,29 +106,63 @@ def check(buyer, draft, product="", policy=""):
     return {"intent": intent, "intents": intents, "category": category, "category_state": state, "score": score, "issues": issues,
             "rewrite": rewrite(buyer, intent, category, policy, intents)}
 
+# Per-intent coverage actions (GPT b9bacfc): rewrite must cover every hit intent,
+# not only the primary one. Each action = verify step + evidence + conditional handling.
+INTENT_ACTIONS = {
+    "complaint": "您反馈的问题我已记录，会升级专员跟进，核清后回复您处理结果",
+    "missing_parts": "缺件我先核对订单和包装清单，麻烦拍收到的物品和包装清单照片，我确认后按店铺政策告知补发或处理方式",
+    "damaged": "破损麻烦拍破损部位和外包装照片，我核实后按店铺售后政策处理退换或补偿方案",
+    "return_exchange": "退换先帮您核对商品状态和店铺退换条件，确认后告诉您可办理的方式和流程",
+    "refund": "退款我帮您核对进度，查清退款状态和预计到账情况后回复您",
+    "logistics": "物流我帮您查最新节点，核对后回复您",
+    "size": "尺码我帮您确认，麻烦告诉我身高体重和平时穿的码数，我核对合适的尺码",
+    "quality": "质量问题麻烦拍问题部位照片，我核实后按售后政策处理",
+    "invoice": "发票我先核实店铺开票条件和订单信息，确认后告知办理方式，麻烦提供抬头和税号（如需专票）",
+    "pre_sale": "这款的库存和活动我帮您核对，确认后回复您",
+    "other": "您的问题我已收到，麻烦补充具体情况，我核清后回复您",
+}
+# Negative contexts: bare words that must not trigger an intent (GPT b9bacfc).
+NEGATIVE_CONTEXT = {"missing_parts": ["没装软件", "没装app", "没装APP", "没装系统", "没装修", "没装空调"]}
+
+def required_intents(buyer):
+    """Intents the reply must cover: all keyword hits minus negative-context-only hits."""
+    out = []
+    for name in classify_all(buyer):
+        negs = [n for n in NEGATIVE_CONTEXT.get(name, []) if n in buyer]
+        if negs:
+            stripped = buyer
+            for n in negs:
+                stripped = stripped.replace(n, "")
+            kws = dict(INTENTS)[name]
+            if not any(k in stripped for k in kws):
+                continue
+        out.append(name)
+    return out
+
 def rewrite(buyer, intent, category, policy="", intents=None):
     opening = "您好，非常抱歉给您添麻烦了，我理解您的心情。"
-    body = {
-        "complaint": "您反馈的问题我已记录，会升级专员跟进处理。方便的话请提供订单号，我核清后第一时间回复您处理结果。",
-        "damaged": "麻烦您拍一下破损部位和外包装的照片发我，我核实后按店铺售后政策为您处理退换或补偿方案。",
-        "missing_parts": "我先核对订单和包装清单，麻烦您拍一下收到的物品和包装清单照片发我，我确认缺件情况后按店铺政策告知补发或处理方式。",
-        "return_exchange": "我先帮您核对商品状态和店铺退换条件，确认后告诉您可办理的方式。麻烦提供订单号，我核清后把流程发您。",
-        "refund": "退款我帮您核对进度。麻烦提供订单号，我查清退款状态和预计到账情况后回复您。",
-        "logistics": "我帮您查一下物流进度。麻烦提供订单号，我核对最新节点后回复您。",
-        "size": "尺码问题我帮您确认。麻烦告诉我身高体重和平时穿的码数，我帮您核对合适的尺码。",
-        "quality": "麻烦您拍一下问题部位的照片发我，我核实后按售后政策为您处理。",
-        "invoice": "我先核实店铺开票条件和订单信息，确认后告知您办理方式。麻烦提供发票抬头和税号（如需专票）。",
-        "pre_sale": "您好，这款目前的情况我帮您核对一下库存和活动，确认后回复您。",
-        "other": "您的问题我已收到，麻烦补充一下订单号和具体情况，我核清后回复您。",
-    }[intent]
-    # Composite issue (e.g. missing_parts + damaged): cover both, single intent must not swallow the other.
-    if intents and "missing_parts" in intents and "damaged" in intents:
-        body = ("我先核对订单和包装清单，麻烦您拍一下收到的物品、包装清单和破损部位照片发我，"
-                "我确认缺件与破损情况后按店铺政策告知补发、退换或处理方式。")
-    if category != "clothing" and intent == "size":
-        body = "尺寸问题我帮您确认。麻烦告诉我您需要的具体尺寸，我核对规格后回复您。"
+    cover = required_intents(buyer) if buyer else (intents or [intent])
+    if not cover:
+        cover = [intent]
+    manual = ""
+    if len(cover) > 3:
+        manual = "【需人工复核】"
+        cover, rest = cover[:3], cover[3:]
+    else:
+        rest = []
+    parts = []
+    for name in cover:
+        action = INTENT_ACTIONS.get(name, INTENT_ACTIONS["other"])
+        if name == "size" and category != "clothing":
+            action = "尺寸我帮您确认，麻烦告诉我您需要的具体尺寸，我核对规格后回复您"
+        parts.append(action)
+    body = "；".join(parts) + "。"
+    if rest:
+        body += "其余诉求我也已记录，会一并转专员核清后回复您。"
+    if any(n in cover for n in ("complaint", "refund", "logistics", "return_exchange")):
+        body += "方便的话请提供订单号。"
     tail = f"（店铺政策：{policy}）" if policy else ""
-    return opening + body + tail
+    return manual + opening + body + tail
 
 def main():
     p = argparse.ArgumentParser(description="客服回复质检+合规改写 (wdd)")
